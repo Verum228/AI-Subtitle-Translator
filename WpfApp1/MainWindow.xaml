@@ -27,10 +27,11 @@
                 <!-- 3: Поле ручного ввода -->
             </Grid.RowDefinitions>
 
-            <!-- Верхняя панель (Статус, Кнопка закрытия) -->
+            <!-- Верхняя панель (Статус, Переключатель, Кнопка закрытия) -->
             <Grid Grid.Row="0" Margin="0,0,0,10">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
@@ -43,8 +44,18 @@
                            VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis"/>
 
+                <!-- Переключатель LM Studio -->
+                <CheckBox Grid.Column="1" 
+                          Content="LM Studio (GPU)" 
+                          IsChecked="{Binding IsLmStudioEnabled}" 
+                          Foreground="#A0A0A0" 
+                          VerticalAlignment="Center" 
+                          Margin="10,0,10,0"
+                          Cursor="Hand"
+                          ToolTip="Использовать локальный сервер LM Studio (GPU) вместо встроенной модели (CPU)"/>
+
                 <!-- Кнопка закрытия приложения -->
-                <Button Grid.Column="1" 
+                <Button Grid.Column="2" 
                         Content="✕" 
                         Width="20" 
                         Height="20" 

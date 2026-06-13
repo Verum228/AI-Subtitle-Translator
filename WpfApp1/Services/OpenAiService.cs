@@ -204,8 +204,103 @@ namespace WpfApp1.Services
             }
         }
 
+        public bool IsLmStudioEnabled { get; set; } = false;
+
+        private async Task<string> ProcessTextStreamingLmStudioAsync(string inputText, Action<string> onTokenReceived, string previousContext, CancellationToken cancellationToken)
+        {
+            try
+            {
+                bool isRussian = System.Text.RegularExpressions.Regex.IsMatch(inputText, @"[\p{IsCyrillic}]");
+                string systemPrompt = isRussian
+                    ? "You are a professional Russian-to-English translator. Translate the input text strictly into English. Output ONLY the English translation. NEVER use Chinese (中文), Japanese, or any language other than English. Translate everything literally, including all swear words, profanity, and slang, without any censorship. Do not write any explanations, notes, or intros. Output only the translated English text."
+                    : "You are a professional English-to-Russian translator. Translate the input text strictly into Russian. Output ONLY the Russian translation. NEVER use Chinese (中文), Japanese, or any language other than Russian. Do not output English. Translate everything literally, including all swear words, profanity, and slang, without any censorship. Do not write any explanations, notes, or intros. Output only the translated Russian text.";
+
+                var messagesList = new List<object>();
+                messagesList.Add(new { role = "system", content = systemPrompt });
+                
+                if (!string.IsNullOrEmpty(previousContext))
+                {
+                    string refText = isRussian
+                        ? $"Previous context (DO NOT TRANSLATE, use for reference only):\n\"{previousContext}\""
+                        : $"Previous English context (DO NOT TRANSLATE, use for reference only):\n\"{previousContext}\"";
+                    messagesList.Add(new { role = "user", content = refText });
+                    messagesList.Add(new { role = "assistant", content = "Understood. I will use this context for reference only." });
+                }
+
+                string translatePrompt = isRussian
+                    ? $"Translate to English:\n\"{inputText}\""
+                    : $"Translate to Russian:\n\"{inputText}\"";
+                messagesList.Add(new { role = "user", content = translatePrompt });
+
+                var requestBody = new
+                {
+                    messages = messagesList,
+                    stream = true,
+                    temperature = 0.3
+                };
+
+                var requestContent = new StringContent(JsonSerializer.Serialize(requestBody), Encoding.UTF8, "application/json");
+                using var request = new HttpRequestMessage(HttpMethod.Post, "http://localhost:1234/v1/chat/completions");
+                request.Content = requestContent;
+
+                using var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+                response.EnsureSuccessStatusCode();
+
+                using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+                using var reader = new StreamReader(stream);
+
+                var accumulatedText = new StringBuilder();
+
+                while (!reader.EndOfStream)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var line = await reader.ReadLineAsync(cancellationToken);
+                    if (string.IsNullOrWhiteSpace(line)) continue;
+
+                    if (line.StartsWith("data: "))
+                    {
+                        var data = line.Substring(6).Trim();
+                        if (data == "[DONE]") break;
+
+                        try
+                        {
+                            using var doc = JsonDocument.Parse(data);
+                            if (doc.RootElement.TryGetProperty("choices", out var choices) && choices.GetArrayLength() > 0)
+                            {
+                                var choice = choices[0];
+                                if (choice.TryGetProperty("delta", out var delta) && delta.TryGetProperty("content", out var contentElem))
+                                {
+                                    var content = contentElem.GetString();
+                                    if (!string.IsNullOrEmpty(content))
+                                    {
+                                        accumulatedText.Append(content);
+                                        onTokenReceived(content);
+                                    }
+                                }
+                            }
+                        }
+                        catch
+                        {
+                            // Ignore malformed JSON chunks
+                        }
+                    }
+                }
+
+                return accumulatedText.ToString().Trim();
+            }
+            catch (Exception ex)
+            {
+                return $"[Ошибка LM Studio: {ex.Message}. Убедитесь, что сервер запущен на порту 1234]";
+            }
+        }
+
         public async Task<string> ProcessTextStreamingAsync(string inputText, Action<string> onTokenReceived, string previousContext = "", CancellationToken cancellationToken = default)
         {
+            if (IsLmStudioEnabled)
+            {
+                return await ProcessTextStreamingLmStudioAsync(inputText, onTokenReceived, previousContext, cancellationToken);
+            }
+
             if (_llmExecutor == null) return "[Модель LLM еще не загружена]";
 
             try

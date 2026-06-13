@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using System.Windows.Threading;
 using System.Text.RegularExpressions;
+using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using WpfApp1.Models;
 using WpfApp1.Services;
@@ -29,10 +30,84 @@ namespace WpfApp1.ViewModels
         [ObservableProperty]
         private string _status = "Слушаю собеседника...";
 
+        [ObservableProperty]
+        private bool _isLmStudioEnabled = false;
+
+        private void LoadConfig()
+        {
+            try
+            {
+                if (System.IO.File.Exists("config.json"))
+                {
+                    string json = System.IO.File.ReadAllText("config.json");
+                    using var doc = JsonDocument.Parse(json);
+                    if (doc.RootElement.TryGetProperty("IsLmStudioEnabled", out var prop))
+                    {
+                        IsLmStudioEnabled = prop.GetBoolean();
+                        _openAiService.IsLmStudioEnabled = IsLmStudioEnabled;
+                    }
+                }
+            }
+            catch { }
+        }
+
+        private void SaveConfig()
+        {
+            try
+            {
+                var data = new { IsLmStudioEnabled = IsLmStudioEnabled };
+                string json = JsonSerializer.Serialize(data);
+                System.IO.File.WriteAllText("config.json", json);
+            }
+            catch { }
+        }
+
+        async partial void OnIsLmStudioEnabledChanged(bool value)
+        {
+            _openAiService.IsLmStudioEnabled = value;
+            SaveConfig();
+            
+            if (!value)
+            {
+                // Если отключили LM Studio, нужно убедиться, что локальная модель загружена
+                await Task.Run(async () =>
+                {
+                    try
+                    {
+                        Status = "Подготовка локальной языковой модели...";
+                        string llmModel = "qwen2.5-1.5b-instruct-q4_k_m.gguf";
+                        string llmUrl = "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf";
+                        bool success = await _openAiService.LoadOrDownloadLlmModelAsync(llmModel, llmUrl, (progress) =>
+                        {
+                            Status = $"Скачивание языковой модели: {(progress * 100):F0}%";
+                        });
+                        if (success)
+                        {
+                            Status = "Локальная модель готова. Слушаю собеседника...";
+                        }
+                        else
+                        {
+                            Status = "Сбой загрузки локальной модели.";
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        Status = $"Ошибка при загрузке модели: {ex.Message}";
+                    }
+                });
+            }
+            else
+            {
+                Status = "LM Studio активна. Слушаю собеседника...";
+            }
+        }
+
         public MainViewModel()
         {
             _audioService = new AudioService();
             _openAiService = new OpenAiService();
+            
+            LoadConfig();
 
             _currentSubtitle = new SubtitleItem
             {
@@ -86,6 +161,12 @@ namespace WpfApp1.ViewModels
                 if (!whisperSuccess)
                 {
                     Status = "Сбой загрузки аудио модели.";
+                    return;
+                }
+
+                if (IsLmStudioEnabled)
+                {
+                    Status = "LM Studio активна. Слушаю собеседника...";
                     return;
                 }
 
