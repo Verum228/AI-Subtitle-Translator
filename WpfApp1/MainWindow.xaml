@@ -1,0 +1,114 @@
+<Window x:Class="WpfApp1.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:local="clr-namespace:WpfApp1"
+        mc:Ignorable="d"
+        Title="Smart Subtitles MVP" Height="250" Width="550"
+        Background="Transparent" AllowsTransparency="True" WindowStyle="None" ResizeMode="CanResize"
+        Topmost="True" WindowStartupLocation="CenterScreen"
+        MouseDown="Window_MouseDown">
+
+    <WindowChrome.WindowChrome>
+        <WindowChrome GlassFrameThickness="0" CornerRadius="0" CaptionHeight="0" ResizeBorderThickness="8"/>
+    </WindowChrome.WindowChrome>
+
+    <Border Background="#B2000000" CornerRadius="15" Margin="10">
+        <Grid Margin="15">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <!-- 0: Статус -->
+                <RowDefinition Height="Auto"/>
+                <!-- 1: Оригинал -->
+                <RowDefinition Height="*"/>
+                <!-- 2: Перевод -->
+                <RowDefinition Height="Auto"/>
+                <!-- 3: Поле ручного ввода -->
+            </Grid.RowDefinitions>
+
+            <!-- Верхняя панель (Статус, Кнопка закрытия) -->
+            <Grid Grid.Row="0" Margin="0,0,0,10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- Статус работы приложения -->
+                <TextBlock Grid.Column="0" 
+                           Text="{Binding Status}" 
+                           Foreground="#FF8C00" 
+                           FontSize="12" 
+                           FontWeight="Bold" 
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis"/>
+
+                <!-- Кнопка закрытия приложения -->
+                <Button Grid.Column="1" 
+                        Content="✕" 
+                        Width="20" 
+                        Height="20" 
+                        Background="Transparent" 
+                        Foreground="#888888" 
+                        BorderThickness="0" 
+                        FontWeight="Bold" 
+                        FontSize="14" 
+                        Cursor="Hand" 
+                        Click="CloseButton_Click" 
+                        VerticalAlignment="Center"
+                        Margin="10,0,-5,0"/>
+            </Grid>
+
+            <!-- Оригинал -->
+            <TextBlock Grid.Row="1" 
+                   Text="{Binding CurrentSubtitle.Original}" 
+                   Foreground="#A0A0A0" 
+                   FontSize="14" 
+                   FontStyle="Italic" 
+                   TextWrapping="Wrap" 
+                   Margin="0,0,0,10"/>
+
+            <!-- Перевод -->
+            <TextBlock Grid.Row="2" 
+                   Text="{Binding CurrentSubtitle.Translation}" 
+                   Foreground="#FFFFFF" 
+                   FontSize="18" 
+                   FontWeight="Bold" 
+                   TextWrapping="Wrap" 
+                   Margin="0,0,0,15"/>
+
+            <!-- Ввод английской фразы вручную -->
+            <Grid Grid.Row="3" Margin="0,10,0,0" VerticalAlignment="Bottom">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <TextBox x:Name="InputTextBox" 
+                     Grid.Column="0" 
+                     Padding="8" 
+                     FontSize="13" 
+                     Background="#2D2D2D" 
+                     Foreground="White" 
+                     BorderBrush="#3D3D3D"/>
+
+                <Button Grid.Column="1" 
+                    Content="Send" 
+                    Width="80" 
+                    Margin="5,0,0,0" 
+                    Background="#007ACC" 
+                    Foreground="White" 
+                    BorderThickness="0" 
+                    IsDefault="True"
+                    Click="SendButton_Click"/>
+            </Grid>
+
+            <!-- Уголок для изменения размера окна -->
+            <Path Data="M 12,0 L 12,12 L 0,12 Z" Fill="#88FFFFFF" 
+                  HorizontalAlignment="Right" VerticalAlignment="Bottom" 
+                  Width="12" Height="12" Margin="0,0,-8,-8" 
+                  Cursor="SizeNWSE" MouseDown="ResizeGrip_MouseDown" Stretch="Fill" 
+                  Grid.Row="3"/>
+        </Grid>
+    </Border>
+</Window>
